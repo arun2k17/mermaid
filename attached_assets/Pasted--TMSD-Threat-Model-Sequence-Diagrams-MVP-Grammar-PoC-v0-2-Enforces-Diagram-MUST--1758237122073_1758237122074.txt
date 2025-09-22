@@ -1,0 +1,156 @@
+// TMSD (Threat-Model Sequence Diagrams) — MVP Grammar (PoC v0.2)
+// Enforces:
+//  - Diagram MUST have: Title, ≥1 Zone, ≥2 Participants, ≥1 Message
+//  - Zone MUST have: label and trust (color optional)
+//  - Annotation block (if present) MUST include BOTH auth and args (any order)
+// Simplified fixed ordering for PoC: Title → Zones → Participants → Messages → Notes
+
+grammar com.tmsd.mvp.Tmsd
+
+hidden WS, SL_COMMENT, ML_COMMENT
+
+// ---------- Entry (fixed section order for simplicity) ----------
+
+TmsdDiagram:
+    'tmsd'
+    title=Title
+    zones+=Zone+
+    participants+=Participant participants+=Participant (participants+=Participant)*
+    messages+=Message+
+    notes+=Note*
+;
+
+// ---------- Sections ----------
+
+Title:
+    'title' value=STRING
+;
+
+// label + trust required; color optional; fixed label→(color?)→trust order for PoC
+Zone:
+    'zone' name=ID
+    'label' label=STRING
+    ('color' color=Color)?
+    'trust' trust=STRING
+;
+
+// Participant must reference a declared Zone via @zone
+Participant:
+    'participant' name=ID
+    ('as' label=STRING)?
+    '@' zone=[Zone]
+;
+
+// Message with optional annotation; if annotation exists, it must contain BOTH auth & args
+Message:
+    from=[Participant] '->' to=[Participant] summary=STRING
+    (annotation=AnnotationBlock)?
+;
+
+// Minimal note support
+Note:
+    'note' 'over' targets+=[Participant] (',' targets+=[Participant])* text=STRING
+;
+
+// ---------- Annotation Block (auth & args mandatory, any order) ----------
+
+AnnotationBlock:
+    '{'
+      ( (auth1=Auth ';' args1=Args) | (args2=Args ';' auth2=Auth) )
+      ( ';' items+=ExtraAnnotationItem )*
+      ( ';' )?
+    '}'
+;
+
+// Extra (optional) items
+ExtraAnnotationItem:
+      Tls
+    | Assets
+    | Risk
+    | Mitigations
+    | Stride
+    | Tests
+;
+
+// Individual annotation entries
+
+Auth:
+    'auth' ':' value=Value
+;
+
+Args:
+    'args' ':' '(' (args+=Arg (',' args+=Arg)*)? ')'
+;
+
+Tls:
+    'tls' ':' value=Value
+;
+
+Assets:
+    'assets' ':' assets=LabelList
+;
+
+Risk:
+    'risk' ':' risk=RiskSimple
+;
+
+Mitigations:
+    'mitigations' ':' mitigations=LabelList
+;
+
+Stride:
+    'stride' ':' tags=StrideTags
+;
+
+Tests:
+    'tests' ':' text=STRING
+;
+
+Arg:
+    name=ID ':' type=ID
+;
+
+LabelList:
+    labels+=ID (',' labels+=ID)*
+;
+
+RiskSimple:
+      'Low'
+    | 'Med'
+    | 'High'
+;
+
+StrideTags:
+    tags+=StrideTag (',' tags+=StrideTag)*
+;
+
+StrideTag:
+      'S' | 'T' | 'R' | 'I' | 'D' | 'E'
+;
+
+// ---------- Values & Terminals ----------
+
+Value returns string:
+      STRING
+    | ID
+    | Color
+    | NUMBER
+;
+
+Color returns string:
+    COLOR
+;
+
+terminal ID: /[A-Za-z_][A-Za-z0-9_-]*/;
+
+terminal STRING: /"([^"\\]|\\.)*"/;
+
+terminal NUMBER: /[0-9]+(\.[0-9]+)?/;
+
+terminal COLOR: /#[0-9A-Fa-f]{6}/;
+
+terminal WS: /\s+/;
+
+terminal SL_COMMENT: /%%[^\n\r]*/;
+
+terminal ML_COMMENT: /\/\*[\s\S]*?\*\//;

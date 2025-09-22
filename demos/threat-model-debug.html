@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Threat Model Debug</title>
+</head>
+<body>
+    <h1>Threat Model Sequence Diagram - Debug</h1>
+    <div id="output"></div>
+    <div id="error-log" style="color: red; white-space: pre-wrap;"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script>
+        console.log('Starting debug...');
+        
+        function log(message) {
+            console.log(message);
+            document.getElementById('output').innerHTML += '<div>' + message + '</div>';
+        }
+
+        function logError(message) {
+            console.error(message);
+            document.getElementById('error-log').innerHTML += message + '\n';
+        }
+
+        window.onerror = function(msg, url, lineNo, columnNo, error) {
+            logError('Error: ' + msg + ' at ' + url + ':' + lineNo + ':' + columnNo);
+            return false;
+        };
+
+        try {
+            log('1. Mermaid loaded: ' + (typeof mermaid !== 'undefined'));
+            log('2. Mermaid.registerExternalDiagrams exists: ' + (typeof mermaid.registerExternalDiagrams === 'function'));
+            
+            if (typeof mermaid.registerExternalDiagrams === 'function') {
+                log('3. Attempting to register diagram...');
+                
+                mermaid.registerExternalDiagrams([{
+                    id: 'threatModelSequenceDiagram',
+                    detector: (text) => {
+                        log('Detector called with text: ' + text.substring(0, 50) + '...');
+                        return text.includes('threatModelSequenceDiagram');
+                    },
+                    loader: async () => {
+                        log('Loader called');
+                        return {
+                            id: 'threatModelSequenceDiagram',
+                            diagram: {
+                                db: {
+                                    clear: () => log('DB clear called'),
+                                    parse: (text) => log('DB parse called')
+                                },
+                                parser: {
+                                    parse: (text) => log('Parser called with: ' + text.substring(0, 50))
+                                },
+                                renderer: {
+                                    draw: (text, id) => {
+                                        log('Renderer draw called');
+                                        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                                        svg.setAttribute('width', '400');
+                                        svg.setAttribute('height', '200');
+                                        
+                                        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                                        rect.setAttribute('width', '400');
+                                        rect.setAttribute('height', '200');
+                                        rect.setAttribute('fill', 'lightblue');
+                                        rect.setAttribute('stroke', 'blue');
+                                        svg.appendChild(rect);
+                                        
+                                        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                                        text.setAttribute('x', '200');
+                                        text.setAttribute('y', '100');
+                                        text.setAttribute('text-anchor', 'middle');
+                                        text.setAttribute('font-size', '16');
+                                        text.textContent = 'Threat Model Test';
+                                        svg.appendChild(text);
+                                        
+                                        return svg;
+                                    }
+                                }
+                            }
+                        };
+                    }
+                }]);
+                
+                log('4. Registration successful');
+                
+                // Initialize mermaid
+                mermaid.initialize({
+                    startOnLoad: false,
+                    theme: 'default',
+                    securityLevel: 'loose'
+                });
+                
+                log('5. Mermaid initialized');
+                
+                // Test rendering
+                const testDiagram = `threatModelSequenceDiagram
+                    title "Test"`;
+                
+                log('6. Testing diagram rendering...');
+                mermaid.render('test-diagram', testDiagram).then((result) => {
+                    log('7. Render successful');
+                    document.getElementById('output').innerHTML += '<div>Render result:</div>' + result.svg;
+                }).catch((error) => {
+                    logError('Render failed: ' + error.message);
+                });
+                
+            } else {
+                logError('mermaid.registerExternalDiagrams is not available');
+            }
+            
+        } catch (error) {
+            logError('Exception caught: ' + error.message + '\nStack: ' + error.stack);
+        }
+    </script>
+</body>
+</html>

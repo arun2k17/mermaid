@@ -1,0 +1,1654 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Interactive Threat Model Sequence Diagram</title>
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                max-width: 1400px;
+                margin: 0 auto;
+                padding: 20px;
+                background-color: #f5f5f5;
+            }
+
+            .container {
+                display: grid;
+                grid-template-columns: 1fr 2fr; /* Give more space to visual area */
+                gap: 20px;
+                height: 90vh;
+                transition: all 0.3s ease;
+            }
+
+            .container.focus-mode {
+                grid-template-columns: 0fr 1fr;
+            }
+
+            .container.focus-mode .input-panel {
+                overflow: hidden;
+                opacity: 0;
+                min-width: 0;
+            }
+
+            .input-panel {
+                background: white;
+                border-radius: 8px;
+                padding: 20px;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+                display: flex;
+                flex-direction: column;
+            }
+
+            .output-panel {
+                background: white;
+                border-radius: 8px;
+                padding: 20px;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+                overflow: auto;
+                position: relative;
+            }
+
+            .focus-controls {
+                position: absolute;
+                top: 15px;
+                right: 15px;
+                z-index: 100;
+            }
+
+            .focus-controls button {
+                padding: 8px 16px;
+                font-size: 12px;
+                background: #2196f3;
+            }
+
+            .focus-controls button:hover {
+                background: #1976d2;
+            }
+
+            .container.focus-mode .diagram-container {
+                min-height: 80vh;
+            }
+
+            h1 {
+                text-align: center;
+                color: #333;
+                margin-bottom: 30px;
+                grid-column: 1 / -1;
+            }
+
+            h2 {
+                color: #444;
+                margin-top: 0;
+                margin-bottom: 15px;
+            }
+
+            textarea {
+                flex: 1;
+                font-family: 'Courier New', monospace;
+                font-size: 14px;
+                padding: 15px;
+                border: 2px solid #ddd;
+                border-radius: 6px;
+                resize: none;
+                outline: none;
+                margin-bottom: 15px;
+            }
+
+            textarea:focus {
+                border-color: #4caf50;
+            }
+
+            .button-group {
+                display: flex;
+                gap: 10px;
+                margin-bottom: 15px;
+            }
+
+            button {
+                padding: 12px 24px;
+                background: #4caf50;
+                color: white;
+                border: none;
+                border-radius: 6px;
+                cursor: pointer;
+                font-size: 14px;
+                font-weight: bold;
+            }
+
+            button:hover {
+                background: #45a049;
+            }
+
+            button.secondary {
+                background: #2196f3;
+            }
+
+            button.secondary:hover {
+                background: #1976d2;
+            }
+
+            button.ai-review {
+                background: #8e44ad;
+            }
+
+            button.ai-review:hover {
+                background: #732d91;
+            }
+
+            .error {
+                color: #d32f2f;
+                background: #ffebee;
+                padding: 10px;
+                border-radius: 4px;
+                margin-bottom: 15px;
+            }
+
+            .success {
+                color: #388e3c;
+                background: #e8f5e8;
+                padding: 10px;
+                border-radius: 4px;
+                margin-bottom: 15px;
+            }
+
+            .diagram-container {
+                border: 2px solid #e0e0e0;
+                border-radius: 6px;
+                padding: 20px;
+                background: #fafafa;
+                min-height: 400px;
+                overflow: auto;
+                cursor: grab;
+            }
+
+            .diagram-container:active {
+                cursor: grabbing;
+            }
+
+            .example-buttons {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 5px;
+                margin-bottom: 10px;
+            }
+
+            .example-buttons button {
+                padding: 6px 12px;
+                font-size: 12px;
+                background: #ff9800;
+            }
+
+            .example-buttons button:hover {
+                background: #f57c00;
+            }
+
+            svg {
+                max-width: 100%;
+                height: auto;
+                border: 1px solid #ddd;
+                transition: all 0.3s ease;
+            }
+
+            .container.focus-mode svg {
+                width: auto;
+                height: auto;
+            }
+
+            .diagram-container {
+                overflow: auto;
+                max-height: 70vh;
+                scrollbar-width: auto;
+            }
+
+            .container.focus-mode .diagram-container {
+                max-height: 85vh;
+                overflow: auto;
+            }
+
+            /* Custom scrollbar styling */
+            .diagram-container::-webkit-scrollbar {
+                width: 12px;
+                height: 12px;
+            }
+
+            .diagram-container::-webkit-scrollbar-track {
+                background: #f1f1f1;
+                border-radius: 6px;
+            }
+
+            .diagram-container::-webkit-scrollbar-thumb {
+                background: #c1c1c1;
+                border-radius: 6px;
+            }
+
+            .diagram-container::-webkit-scrollbar-thumb:hover {
+                background: #a8a8a8;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>🛡️ Interactive Threat Model Sequence Diagram</h1>
+
+        <div class="container">
+            <div class="input-panel">
+                <h2>Input - TMSD Syntax</h2>
+
+                <div class="example-buttons">
+                    <button onclick="loadExample('login')">Login Flow</button>
+                    <button onclick="loadExample('payment')">Payment Flow</button>
+                    <button onclick="loadExample('api')">API Call</button>
+                    <button onclick="loadExample('cloud')">Cloud Data</button>
+                    <button onclick="loadExample('banking')">Banking Transfer</button>
+                    <button onclick="loadExample('iot')">IoT Device</button>
+                    <button onclick="loadExample('blank')">Blank</button>
+                </div>
+
+                <textarea
+                    id="diagram-input"
+                    placeholder="Enter your threat model sequence diagram here..."
+                >
+tmsd
+
+title "Login Flow – Threat Model (MVP)"
+
+zone Internet label "Internet" color #FFE5E5 trust "untrusted"
+zone CorpNet  label "Corporate Network" color #E5FFE5 trust "internal"
+
+participant User as "Browser" @Internet
+participant App as "WebApp" @CorpNet
+participant Auth as "AuthService" @CorpNet
+
+User -> App "POST /login" {
+  auth: none;
+  args: (username: string, password: string, deviceId: string);
+  tls: 1.3;
+  assets: credentials;
+  risk: High;
+  mitigations: rateLimit, inputValidation, lockoutPolicy;
+  stride: S,T,R,I;
+  tests: "Brute force attempt triggers lockout"
+}
+
+App -> Auth "Validate credentials" {
+  auth: serviceIdentity;
+  tls: internal;
+  assets: credentials;
+  risk: Med;
+  mitigations: atRestEncryption, leastPrivilege;
+  stride: T,I;
+}
+
+Auth -> App "Authentication Result" {
+  args: (jwtToken: string, userId: number, roles: array);
+  assets: token;
+  risk: Med;
+  mitigations: signedJWT, expiration, audienceCheck;
+  stride: S,T;
+}
+
+App -> User "200 OK" {
+  args: (accessToken: string, refreshToken: string, expiresIn: number);
+  assets: token;
+  risk: Med;
+  mitigations: secureCookie, httpOnly, sameSite;
+  stride: I;
+}</textarea
+                >
+
+                <div class="button-group">
+                    <button class="secondary" onclick="validateOnly()">✓ Validate Syntax</button>
+                    <button onclick="renderDiagram()">🚀 Render Diagram</button>
+                    <button class="ai-review" onclick="reviewWithAI()">🤖 Review with AI</button>
+                </div>
+
+                <div id="status"></div>
+            </div>
+
+            <div class="output-panel">
+                <div class="focus-controls">
+                    <button onclick="toggleFocusMode()" id="focus-btn">🔍 Focus Mode</button>
+                </div>
+                <h2>Output - Rendered Diagram</h2>
+                <div id="diagram-output" class="diagram-container">
+                    <p style="text-align: center; color: #666; margin-top: 150px">
+                        Enter your diagram code and click "Render Diagram" to see the visualization
+                    </p>
+                </div>
+                <div
+                    id="ai-review-section"
+                    style="display: none; margin-top: 20px; padding: 20px; border-radius: 8px"
+                >
+                    <h3 id="ai-review-title"></h3>
+                    <p id="ai-review-notes"></p>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            // REGRESSION TEST CHECKLIST - Verify these work correctly after any changes:
+            // 1. Zone Parsing: All zones mentioned in diagram are found and registered
+            // 2. Zone Boundaries: Complete rounded rectangles with no bottom cutoff
+            // 3. Participant Spacing: Last actor in zone has proper margin from zone border
+            // 4. Multi-Zone Layout: Proper spacing between zones, no overlap
+            // 5. SVG Sizing: Dynamic width/height calculation fits all content with margins
+            // 6. Lifeline Positioning: Dashed lines extend from participants to proper bottom position
+            // 7. Message Annotations: Rich security metadata (auth, risk, stride) displays correctly
+            // 8. Scrolling: Large diagrams get scroll bars, smooth navigation
+            // 9. Focus Mode: Input panel hides/shows, visual area expands properly
+            // 10. Example Templates: All template examples parse and render without errors
+            // 11. Autonumbering: Sequential message numbers (1,2,3...) appear in green circles
+
+            // Threat Model Database Class
+            class ThreatModelDB {
+                constructor() {
+                    this.data = {
+                        title: '',
+                        zones: new Map(),
+                        participants: new Map(),
+                        messages: [],
+                        notes: [],
+                    };
+                }
+
+                setTitle(title) {
+                    this.data.title = title;
+                }
+
+                addZone(name, label, color, trust) {
+                    this.data.zones.set(name, {
+                        name,
+                        label,
+                        color,
+                        trust,
+                        participantKeys: [],
+                    });
+                }
+
+                addParticipant(name, label, zoneName) {
+                    const zone = this.data.zones.get(zoneName);
+                    if (!zone) {
+                        throw new Error(`Zone '${zoneName}' not found for participant '${name}'`);
+                    }
+
+                    this.data.participants.set(name, { name, label, zoneName });
+                    zone.participantKeys.push(name);
+                }
+
+                addMessage(from, to, summary, annotations) {
+                    const messageData = {
+                        from,
+                        to,
+                        summary,
+                        annotations: annotations || {},
+                        id: this.data.messages.length.toString(),
+                    };
+
+                    // Extract review fields from annotations if present
+                    if (annotations && annotations.reviewResult) {
+                        messageData.reviewResult = annotations.reviewResult;
+                    }
+                    if (annotations && annotations.reviewNotes) {
+                        messageData.reviewNotes = annotations.reviewNotes;
+                    }
+
+                    this.data.messages.push(messageData);
+                }
+
+                addNote(targets, text) {
+                    this.data.notes.push({ targets, text });
+                }
+
+                getTitle() {
+                    return this.data.title;
+                }
+                getZones() {
+                    return this.data.zones;
+                }
+                getParticipants() {
+                    return this.data.participants;
+                }
+                getMessages() {
+                    return this.data.messages;
+                }
+                getNotes() {
+                    return this.data.notes;
+                }
+            }
+
+            // Parser Implementation
+            function parseThreatModelText(text) {
+                const db = new ThreatModelDB();
+                const lines = text
+                    .split('\n')
+                    .map((line) => line.trim())
+                    .filter((line) => line);
+
+                let inMessageBlock = false;
+                let currentMessage = null;
+
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+
+                    if (line === 'tmsd' || line.startsWith('threatModelSequenceDiagram')) continue;
+
+                    if (line.startsWith('title ')) {
+                        db.setTitle(line.substring(6).replace(/"/g, ''));
+                    } else if (line.startsWith('zone ')) {
+                        // Parse zone line and immediately add to database
+                        const zoneMatch = line.match(
+                            /zone\s+(\w+)(?:\s+label\s+"([^"]+)")?(?:\s+color\s+(\S+))?(?:\s+trust\s+"([^"]+)")?/
+                        );
+                        if (zoneMatch) {
+                            const zoneName = zoneMatch[1];
+                            const zoneLabel = zoneMatch[2] || zoneName;
+                            const zoneColor = zoneMatch[3];
+                            const zoneTrust = zoneMatch[4] || 'Medium';
+                            db.addZone(zoneName, zoneLabel, zoneColor, zoneTrust);
+                        } else {
+                            // Fallback: try to parse just zone name
+                            const simpleZoneMatch = line.match(/zone\s+(\w+)/);
+                            if (simpleZoneMatch) {
+                                const zoneName = simpleZoneMatch[1];
+                                db.addZone(zoneName, zoneName, '#e0e0e0', 'Medium');
+                            }
+                        }
+                    } else if (line.startsWith('participant ')) {
+                        const match = line.match(/participant\s+(\w+)\s+as\s+"([^"]+)"\s+@(\w+)/);
+                        if (match) {
+                            db.addParticipant(match[1], match[2], match[3]);
+                        }
+                    } else if (line.includes(' -> ') && line.includes('"')) {
+                        // Parse message with annotations
+                        const messageMatch = line.match(/(\w+)\s+->\s+(\w+)\s+"([^"]+)"\s*{?/);
+                        if (messageMatch) {
+                            const from = messageMatch[1];
+                            const to = messageMatch[2];
+                            const message = messageMatch[3];
+
+                            // Check if this starts an annotation block
+                            if (line.endsWith('{')) {
+                                inMessageBlock = true;
+                                currentMessage = { from, to, message, annotations: {} };
+                            } else {
+                                db.addMessage(from, to, message);
+                            }
+                        }
+                    } else if (inMessageBlock && line === '}') {
+                        // End of message annotation block
+                        if (currentMessage) {
+                            db.addMessage(
+                                currentMessage.from,
+                                currentMessage.to,
+                                currentMessage.message,
+                                currentMessage.annotations
+                            );
+                            currentMessage = null;
+                        }
+                        inMessageBlock = false;
+                    } else if (inMessageBlock && currentMessage) {
+                        // Parse annotation lines
+                        const annotationMatch = line.match(/(\w+):\s*([^;]+);?/);
+                        if (annotationMatch) {
+                            const key = annotationMatch[1];
+                            let value = annotationMatch[2].trim();
+                            // Remove quotes from string values like reviewNotes
+                            if (value.startsWith('"') && value.endsWith('"')) {
+                                value = value.slice(1, -1);
+                            }
+                            currentMessage.annotations[key] = value;
+                        }
+                    } else if (line.startsWith('note over ')) {
+                        const match = line.match(/note over\s+([^"]+)\s+"([^"]+)"/);
+                        if (match) {
+                            const targets = match[1].split(',').map((t) => t.trim());
+                            db.addNote(targets, match[2]);
+                        }
+                    }
+                }
+
+                return db;
+            }
+
+            // SVG Renderer Implementation
+            function renderThreatModelDiagram(db) {
+                // Configuration
+                const config = {
+                    margin: 30, // Increased margin for better spacing
+                    zoneHeaderHeight: 100,
+                    participantWidth: 140,
+                    participantHeight: 50,
+                    messageSpacing: 90,  // Adjusted spacing for optimal visual balance between messages
+                    noteHeight: 60,
+                    zoneSpacing: 40, // Space between zones
+                };
+
+                // Calculate total diagram dimensions
+                const zones = Array.from(db.getZones().values());
+                const messageCount = db.getMessages().length;
+                const totalMessageHeight = messageCount * config.messageSpacing + 100;
+                const totalDiagramHeight = config.zoneHeaderHeight + totalMessageHeight;
+
+                // Calculate total width needed for all zones
+                let totalWidth = config.margin; // Start with left margin
+                zones.forEach((zone, index) => {
+                    // Calculate zone width with proper margins for participants
+                    // 20px margin on left + participants + 20px spacing between + 20px margin on right
+                    const participantAreaWidth =
+                        zone.participantKeys.length * config.participantWidth +
+                        (zone.participantKeys.length - 1) * 20; // spacing between participants
+                    const zoneWidth = Math.max(300, 40 + participantAreaWidth); // 20px left + content + 20px right
+                    totalWidth += zoneWidth;
+                    if (index < zones.length - 1) {
+                        totalWidth += config.zoneSpacing; // Add spacing between zones
+                    }
+                });
+                totalWidth += config.margin; // Add right margin
+
+                // Calculate total SVG height including title space and margins
+                let titleHeight = db.getTitle() ? 50 : 0;
+                const totalSVGHeight =
+                    config.margin + titleHeight + totalDiagramHeight + config.margin;
+
+                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('width', totalWidth);
+                svg.setAttribute('height', totalSVGHeight);
+                svg.setAttribute('viewBox', `0 0 ${totalWidth} ${totalSVGHeight}`);
+
+                let y = config.margin;
+
+                // Title
+                if (db.getTitle()) {
+                    const title = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    title.setAttribute('x', totalWidth / 2); // Center based on actual width
+                    title.setAttribute('y', y + 25);
+                    title.setAttribute('text-anchor', 'middle');
+                    title.setAttribute('font-size', '20');
+                    title.setAttribute('font-weight', 'bold');
+                    title.textContent = db.getTitle();
+                    svg.appendChild(title);
+                    y += 50;
+                }
+
+                // Zone and Participant Layout
+                const participantPositions = new Map();
+                const zoneRects = [];
+                let currentX = config.margin;
+
+                zones.forEach((zone) => {
+                    // Calculate zone width with proper margins for participants
+                    const participantAreaWidth =
+                        zone.participantKeys.length * config.participantWidth +
+                        (zone.participantKeys.length - 1) * 20; // spacing between participants
+                    const zoneWidth = Math.max(300, 40 + participantAreaWidth); // 20px left + content + 20px right
+
+                    // Zone Background - from current position to SVG bottom with proper margin
+                    const zoneRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                    zoneRect.setAttribute('x', currentX);
+                    zoneRect.setAttribute('y', y);
+                    zoneRect.setAttribute('width', zoneWidth);
+                    zoneRect.setAttribute('height', totalSVGHeight - y - config.margin); // Height from current y to bottom minus margin
+                    zoneRect.setAttribute('fill', zone.color);
+                    zoneRect.setAttribute('stroke', getTrustColor(zone.trust));
+                    zoneRect.setAttribute('stroke-width', '3');
+                    zoneRect.setAttribute('rx', '8');
+                    zoneRect.setAttribute('opacity', '0.3');
+                    svg.appendChild(zoneRect);
+
+                    // Zone Header
+                    const zoneLabel = document.createElementNS(
+                        'http://www.w3.org/2000/svg',
+                        'text'
+                    );
+                    zoneLabel.setAttribute('x', currentX + 15);
+                    zoneLabel.setAttribute('y', y + 25);
+                    zoneLabel.setAttribute('font-size', '14');
+                    zoneLabel.setAttribute('font-weight', 'bold');
+                    zoneLabel.textContent = zone.label;
+                    svg.appendChild(zoneLabel);
+
+                    // Trust Level
+                    const trustLabel = document.createElementNS(
+                        'http://www.w3.org/2000/svg',
+                        'text'
+                    );
+                    trustLabel.setAttribute('x', currentX + 15);
+                    trustLabel.setAttribute('y', y + 45);
+                    trustLabel.setAttribute('font-size', '12');
+                    trustLabel.setAttribute('fill', getTrustColor(zone.trust));
+                    trustLabel.setAttribute('font-weight', 'bold');
+                    trustLabel.textContent = `Trust: ${zone.trust}`;
+                    svg.appendChild(trustLabel);
+
+                    // Participants
+                    let participantX = currentX + 20;
+                    zone.participantKeys.forEach((participantKey) => {
+                        const participant = db.getParticipants().get(participantKey);
+                        const participantCenterX = participantX + config.participantWidth / 2;
+
+                        // Store position for message rendering
+                        participantPositions.set(participantKey, {
+                            x: participantCenterX,
+                            y: y + 65,
+                        });
+
+                        // Participant Box
+                        const participantRect = document.createElementNS(
+                            'http://www.w3.org/2000/svg',
+                            'rect'
+                        );
+                        participantRect.setAttribute('x', participantX);
+                        participantRect.setAttribute('y', y + 55);
+                        participantRect.setAttribute('width', config.participantWidth);
+                        participantRect.setAttribute('height', config.participantHeight);
+                        participantRect.setAttribute('fill', 'white');
+                        participantRect.setAttribute('stroke', '#333');
+                        participantRect.setAttribute('stroke-width', '2');
+                        participantRect.setAttribute('rx', '5');
+                        svg.appendChild(participantRect);
+
+                        // Participant Label
+                        const participantLabel = document.createElementNS(
+                            'http://www.w3.org/2000/svg',
+                            'text'
+                        );
+                        participantLabel.setAttribute('x', participantCenterX);
+                        participantLabel.setAttribute('y', y + 85);
+                        participantLabel.setAttribute('text-anchor', 'middle');
+                        participantLabel.setAttribute('font-size', '12');
+                        participantLabel.setAttribute('font-weight', 'bold');
+                        participantLabel.textContent = participant.label;
+                        svg.appendChild(participantLabel);
+
+                        // Add Lifeline
+                        const lifeline = document.createElementNS(
+                            'http://www.w3.org/2000/svg',
+                            'line'
+                        );
+                        lifeline.setAttribute('x1', participantCenterX);
+                        lifeline.setAttribute('y1', y + 55 + config.participantHeight);
+                        lifeline.setAttribute('x2', participantCenterX);
+                        lifeline.setAttribute('y2', totalSVGHeight - config.margin - 10);
+                        lifeline.setAttribute('stroke', '#999');
+                        lifeline.setAttribute('stroke-width', '2');
+                        lifeline.setAttribute('stroke-dasharray', '5,5');
+                        svg.appendChild(lifeline);
+
+                        participantX += config.participantWidth + 20;
+                    });
+
+                    currentX += zoneWidth + config.zoneSpacing;
+                });
+
+                // Messages with autonumbering
+                let messageY = y + config.zoneHeaderHeight + 40;
+                let messageNumber = 1; // Auto-numbering counter
+                db.getMessages().forEach((message) => {
+                    const fromPos = participantPositions.get(message.from);
+                    const toPos = participantPositions.get(message.to);
+
+                    if (fromPos && toPos) {
+                        // Message Arrow
+                        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                        line.setAttribute('x1', fromPos.x);
+                        line.setAttribute('y1', messageY);
+                        line.setAttribute('x2', toPos.x);
+                        line.setAttribute('y2', messageY);
+                        line.setAttribute('stroke', '#333');
+                        line.setAttribute('stroke-width', '2');
+                        line.setAttribute('marker-end', 'url(#arrowhead)');
+                        svg.appendChild(line);
+
+                        // Message Number Circle (autonumber feature)
+                        const numberCircle = document.createElementNS(
+                            'http://www.w3.org/2000/svg',
+                            'circle'
+                        );
+                        const numberX = Math.min(fromPos.x, toPos.x) - 25; // Position to the left of the message
+                        numberCircle.setAttribute('cx', numberX);
+                        numberCircle.setAttribute('cy', messageY);
+                        numberCircle.setAttribute('r', '12');
+                        numberCircle.setAttribute('fill', '#4CAF50');
+                        numberCircle.setAttribute('stroke', '#388E3C');
+                        numberCircle.setAttribute('stroke-width', '2');
+                        svg.appendChild(numberCircle);
+
+                        // Message Number Text
+                        const numberText = document.createElementNS(
+                            'http://www.w3.org/2000/svg',
+                            'text'
+                        );
+                        numberText.setAttribute('x', numberX);
+                        numberText.setAttribute('y', messageY + 4);
+                        numberText.setAttribute('text-anchor', 'middle');
+                        numberText.setAttribute('font-size', '11');
+                        numberText.setAttribute('font-weight', 'bold');
+                        numberText.setAttribute('fill', 'white');
+                        numberText.textContent = messageNumber;
+                        svg.appendChild(numberText);
+
+                        // Review Status Icon (if present) - positioned next to autonumber
+                        if (message.reviewResult) {
+                            const reviewX = numberX + 30; // Position 30px to the right of autonumber
+                            let reviewColor, reviewSymbol;
+
+                            // Set icon properties based on review result
+                            switch (message.reviewResult) {
+                                case 'passed':
+                                    reviewColor = '#4CAF50'; // Green
+                                    reviewSymbol = '✓';
+                                    break;
+                                case 'failed':
+                                    reviewColor = '#F44336'; // Red
+                                    reviewSymbol = '✗';
+                                    break;
+                                case 'needsInfo':
+                                    reviewColor = '#FF9800'; // Orange
+                                    reviewSymbol = '?';
+                                    break;
+                                default:
+                                    reviewColor = '#999';
+                                    reviewSymbol = '?';
+                            }
+
+                            // Review Status Circle with larger hover area
+                            const reviewCircle = document.createElementNS(
+                                'http://www.w3.org/2000/svg',
+                                'circle'
+                            );
+                            reviewCircle.setAttribute('cx', reviewX);
+                            reviewCircle.setAttribute('cy', messageY);
+                            reviewCircle.setAttribute('r', '10');
+                            reviewCircle.setAttribute('fill', reviewColor);
+                            reviewCircle.setAttribute('stroke', '#333');
+                            reviewCircle.setAttribute('stroke-width', '1');
+                            reviewCircle.style.cursor = 'help';
+                            svg.appendChild(reviewCircle);
+
+                            // Invisible larger circle for better hover detection
+                            const hoverArea = document.createElementNS(
+                                'http://www.w3.org/2000/svg',
+                                'circle'
+                            );
+                            hoverArea.setAttribute('cx', reviewX);
+                            hoverArea.setAttribute('cy', messageY);
+                            hoverArea.setAttribute('r', '15'); // Larger hover area
+                            hoverArea.setAttribute('fill', 'transparent');
+                            hoverArea.setAttribute('stroke', 'none');
+                            hoverArea.style.cursor = 'help';
+                            svg.appendChild(hoverArea);
+
+                            // Review Status Symbol
+                            const reviewText = document.createElementNS(
+                                'http://www.w3.org/2000/svg',
+                                'text'
+                            );
+                            reviewText.setAttribute('x', reviewX);
+                            reviewText.setAttribute('y', messageY + 3);
+                            reviewText.setAttribute('text-anchor', 'middle');
+                            reviewText.setAttribute('font-size', '10');
+                            reviewText.setAttribute('font-weight', 'bold');
+                            reviewText.setAttribute('fill', 'white');
+                            reviewText.textContent = reviewSymbol;
+                            svg.appendChild(reviewText);
+
+                            // Add hover tooltip to both circles for better coverage
+                            const tooltip = document.createElementNS(
+                                'http://www.w3.org/2000/svg',
+                                'title'
+                            );
+                            if (message.reviewNotes) {
+                                tooltip.textContent = `Review: ${message.reviewResult} - ${message.reviewNotes}`;
+                            } else {
+                                tooltip.textContent = `Review: ${message.reviewResult}`;
+                            }
+                            reviewCircle.appendChild(tooltip);
+
+                            // Add same tooltip to hover area
+                            const hoverTooltip = document.createElementNS(
+                                'http://www.w3.org/2000/svg',
+                                'title'
+                            );
+                            if (message.reviewNotes) {
+                                hoverTooltip.textContent = `Review: ${message.reviewResult} - ${message.reviewNotes}`;
+                            } else {
+                                hoverTooltip.textContent = `Review: ${message.reviewResult}`;
+                            }
+                            hoverArea.appendChild(hoverTooltip);
+                        }
+
+                        // Message Text
+                        const messageText = document.createElementNS(
+                            'http://www.w3.org/2000/svg',
+                            'text'
+                        );
+                        messageText.setAttribute('x', (fromPos.x + toPos.x) / 2);
+                        messageText.setAttribute('y', messageY - 8);
+                        messageText.setAttribute('text-anchor', 'middle');
+                        messageText.setAttribute('font-size', '11');
+                        messageText.setAttribute('fill', '#555');
+                        messageText.textContent = `${message.summary}`;
+                        svg.appendChild(messageText);
+
+                        // Arguments (if present) - with intelligent wrapping to prevent overlap
+                        if (message.annotations && message.annotations.args) {
+                            const argsValue = message.annotations.args;
+
+                            // Parse arguments from (arg1: type1, arg2: type2, ...) format
+                            const argsMatch = argsValue.match(/\(([^)]+)\)/);
+                            if (argsMatch) {
+                                const argList = argsMatch[1].split(',').map((arg) => arg.trim());
+                                const maxArgsPerLine = 2; // Show max 2 args per line
+                                const maxWidth = Math.abs(toPos.x - fromPos.x) - 20; // Available width minus padding
+
+                                let currentLine = '';
+                                let lineCount = 0;
+                                let currentArgs = [];
+
+                                // Group arguments into lines
+                                const lines = [];
+                                for (let i = 0; i < argList.length; i++) {
+                                    if (currentArgs.length < maxArgsPerLine) {
+                                        currentArgs.push(argList[i]);
+                                    } else {
+                                        lines.push('(' + currentArgs.join(', ') + ')');
+                                        currentArgs = [argList[i]];
+                                    }
+                                }
+                                // Add remaining args
+                                if (currentArgs.length > 0) {
+                                    lines.push('(' + currentArgs.join(', ') + ')');
+                                }
+
+                                // Render each line with proper spacing
+                                lines.forEach((line, index) => {
+                                    const argsText = document.createElementNS(
+                                        'http://www.w3.org/2000/svg',
+                                        'text'
+                                    );
+                                    argsText.setAttribute('x', (fromPos.x + toPos.x) / 2);
+                                    argsText.setAttribute('y', messageY + 12 + index * 11); // Start further below, 11px between lines
+                                    argsText.setAttribute('text-anchor', 'middle');
+                                    argsText.setAttribute('font-size', '9');
+                                    argsText.setAttribute('fill', '#666');
+                                    argsText.setAttribute('font-style', 'italic');
+                                    argsText.textContent = line;
+                                    svg.appendChild(argsText);
+                                });
+                            }
+                        }
+
+                        // Annotations - position them after arguments
+                        if (message.annotations && Object.keys(message.annotations).length > 0) {
+                            // Calculate how much space arguments took
+                            let argumentLines = 0;
+                            if (message.annotations.args) {
+                                const argsMatch = message.annotations.args.match(/\(([^)]+)\)/);
+                                if (argsMatch) {
+                                    const argList = argsMatch[1]
+                                        .split(',')
+                                        .map((arg) => arg.trim());
+                                    argumentLines = Math.ceil(argList.length / 2); // 2 args per line
+                                }
+                            }
+
+                            let annotationY = messageY + 15 + argumentLines * 11; // Account for argument line spacing
+                            const importantAnnotations = ['risk', 'auth', 'stride'];
+
+                            importantAnnotations.forEach((key) => {
+                                if (message.annotations[key]) {
+                                    const annotationText = document.createElementNS(
+                                        'http://www.w3.org/2000/svg',
+                                        'text'
+                                    );
+                                    annotationText.setAttribute('x', (fromPos.x + toPos.x) / 2);
+                                    annotationText.setAttribute('y', annotationY);
+                                    annotationText.setAttribute('text-anchor', 'middle');
+                                    annotationText.setAttribute('font-size', '9');
+                                    annotationText.setAttribute('fill', '#777');
+                                    annotationText.setAttribute('font-style', 'italic');
+                                    annotationText.textContent = `${key}: ${message.annotations[key]}`;
+                                    svg.appendChild(annotationText);
+                                    annotationY += 12;
+                                }
+                            });
+                        }
+                    }
+
+                    messageY += config.messageSpacing;
+                    messageNumber++; // Increment autonumber for next message
+                });
+
+                // Arrow marker definition
+                const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+                const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+                marker.setAttribute('id', 'arrowhead');
+                marker.setAttribute('markerWidth', '10');
+                marker.setAttribute('markerHeight', '7');
+                marker.setAttribute('refX', '9');
+                marker.setAttribute('refY', '3.5');
+                marker.setAttribute('orient', 'auto');
+
+                const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                polygon.setAttribute('points', '0 0, 10 3.5, 0 7');
+                polygon.setAttribute('fill', '#333');
+
+                marker.appendChild(polygon);
+                defs.appendChild(marker);
+                svg.appendChild(defs);
+
+                return svg;
+            }
+
+            function getTrustColor(trust) {
+                switch (trust?.toLowerCase()) {
+                    case 'trusted':
+                    case 'internal':
+                        return '#27ae60';
+                    case 'medium':
+                        return '#f39c12';
+                    case 'untrusted':
+                    case 'low':
+                        return '#e74c3c';
+                    default:
+                        return '#95a5a6';
+                }
+            }
+
+            // UI Functions
+            let focusMode = false;
+
+            // Global variable to track status timer
+            let statusTimer = null;
+
+            function showStatus(message, isError = false, persistent = false) {
+                const status = document.getElementById('status');
+
+                // Clear any existing timer first
+                if (statusTimer) {
+                    clearTimeout(statusTimer);
+                    statusTimer = null;
+                }
+
+                // Update the status message
+                status.innerHTML = `<div class="${isError ? 'error' : 'success'}">${message}</div>`;
+
+                // Only set auto-clear timer if not persistent
+                if (!persistent) {
+                    statusTimer = setTimeout(() => {
+                        status.innerHTML = '';
+                        statusTimer = null;
+                    }, 5000);
+                }
+            }
+
+            function toggleFocusMode() {
+                const container = document.querySelector('.container');
+                const focusBtn = document.getElementById('focus-btn');
+
+                focusMode = !focusMode;
+
+                if (focusMode) {
+                    container.classList.add('focus-mode');
+                    focusBtn.textContent = '↩️ Exit Focus';
+                    focusBtn.style.background = '#ff5722';
+                } else {
+                    container.classList.remove('focus-mode');
+                    focusBtn.textContent = '🔍 Focus Mode';
+                    focusBtn.style.background = '#2196F3';
+                }
+            }
+
+            function validateOnly() {
+                const input = document.getElementById('diagram-input').value;
+                try {
+                    const db = parseThreatModelText(input);
+                    const zoneCount = db.getZones().size;
+                    const participantCount = db.getParticipants().size;
+                    const messageCount = db.getMessages().length;
+
+                    showStatus(
+                        `✅ Syntax valid! Found ${zoneCount} zones, ${participantCount} participants, ${messageCount} messages`
+                    );
+                } catch (error) {
+                    showStatus(`❌ Syntax error: ${error.message}`, true);
+                }
+            }
+
+            function renderDiagram() {
+                const input = document.getElementById('diagram-input').value;
+                const output = document.getElementById('diagram-output');
+
+                try {
+                    const db = parseThreatModelText(input);
+                    const svg = renderThreatModelDiagram(db);
+
+                    output.innerHTML = '';
+                    output.appendChild(svg);
+
+                    showStatus('✅ Diagram rendered successfully!');
+                } catch (error) {
+                    output.innerHTML = `<div style="color: #d32f2f; text-align: center; margin-top: 100px;">
+                    <h3>Rendering Failed</h3>
+                    <p>${error.message}</p>
+                </div>`;
+                    showStatus(`❌ Rendering error: ${error.message}`, true);
+                }
+            }
+
+            async function reviewWithAI() {
+                // Check if OpenAI API key exists in localStorage
+                let apiKey = localStorage.getItem('OPENAI_API_KEY');
+
+                if (!apiKey) {
+                    // Ask user for API key
+                    apiKey = prompt(
+                        'Please enter your OpenAI API Key:\n\n' +
+                            'You can get your API key from: https://platform.openai.com/api-keys\n' +
+                            'Note: This will be stored locally in your browser.'
+                    );
+
+                    if (!apiKey) {
+                        showStatus('❌ OpenAI API key is required for AI review', true);
+                        return;
+                    }
+
+                    // Store the API key in localStorage
+                    localStorage.setItem('OPENAI_API_KEY', apiKey);
+                    showStatus('✅ OpenAI API key saved successfully!');
+                }
+
+                const input = document.getElementById('diagram-input').value;
+                if (!input.trim()) {
+                    showStatus('❌ Please enter a threat model diagram to review', true);
+                    return;
+                }
+
+                // Show loading status and keep it until we're done
+                showStatus('🤖 Analyzing threat model with AI... Please wait.', false, true); // Third parameter makes it persistent
+
+                try {
+                    const review = await callOpenAIForReview(input, apiKey);
+                    applyAIReviewToEditor(review);
+                    showStatus('✅ AI review completed successfully!');
+                } catch (error) {
+                    console.error('AI Review Error:', error);
+                    showStatus(`❌ AI review failed: ${error.message}`, true);
+                    // Also hide the AI review section on error
+                    document.getElementById('ai-review-section').style.display = 'none';
+                }
+            }
+
+            async function callOpenAIForReview(diagramText, apiKey) {
+                const systemPrompt = `You are a cybersecurity expert conducting a thorough security review of threat model sequence diagrams. 
+
+THREAT MODEL SEQUENCE DIAGRAM GRAMMAR:
+The diagrams use the following Langium grammar syntax:
+
+\`\`\`
+grammar ThreatModelSequence
+
+entry ThreatModelSequence:
+    statements+=Statement*;
+
+Statement:
+    TitleStatement | ZoneStatement | ParticipantStatement | MessageStatement | NoteStatement;
+
+TitleStatement:
+    'title' title=STRING;
+
+ZoneStatement:
+    'zone' name=ID 'label' label=STRING 'color' color=STRING 'trust' trust=STRING;
+
+ParticipantStatement:
+    'participant' name=ID 'as' label=STRING '@' zoneName=ID;
+
+MessageStatement:
+    from=ID '->' to=ID message=STRING ('{' annotations+=Annotation* '}')? ';'?;
+
+Annotation:
+    (auth='auth:' authValue=STRING ';') |
+    (tls='tls:' tlsValue=STRING ';') |
+    (assets='assets:' assetsValue=STRING ';') |
+    (risk='risk:' riskValue=STRING ';') |
+    (mitigations='mitigations:' mitigationsValue=STRING ';') |
+    (stride='stride:' strideValue=STRING ';') |
+    (tests='tests:' testsValue=STRING ';') |
+    (reviewResult='reviewResult:' reviewResultValue=('passed' | 'failed' | 'needsInfo') ';') |
+    (reviewNotes='reviewNotes:' reviewNotesValue=STRING ';');
+
+NoteStatement:
+    'note' 'over' targets+=ID (',' targets+=ID)* message=STRING;
+
+terminal ID: /[_a-zA-Z][\\w_]*/;
+terminal STRING: /"[^"]*"/;
+\`\`\`
+
+SECURITY REVIEW INSTRUCTIONS:
+1. Analyze the threat model for security vulnerabilities, missing security controls, and compliance gaps
+2. Review each message flow for proper authentication, authorization, encryption, and data protection
+3. Examine trust zone boundaries and ensure proper security boundaries
+4. Check for STRIDE threat coverage (Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege)
+5. Validate that mitigations are appropriate and sufficient for identified risks
+6. Assess if security testing approaches are comprehensive
+
+REQUIRED OUTPUT FORMAT:
+Return your review as a JSON object matching this exact TypeScript interface:
+
+interface Comment {
+   reviewResult: "passed" | "failed" | "needsInfo";
+   reviewNotes: string;   
+}
+
+interface AIReviewComments {
+   comment: Comment;
+   messageComments: Record<number, Comment>; // number identifies the message sequence number (1-based)
+}
+
+IMPORTANT:
+- Use "passed" for secure implementations with proper controls
+- Use "failed" for critical security issues that must be addressed
+- Use "needsInfo" for areas requiring clarification or additional security details
+- messageComments uses 1-based message numbering (first message = 1, second = 2, etc.)
+- Provide specific, actionable security recommendations
+- Focus on realistic threat scenarios and practical security improvements`;
+
+                try {
+                    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${apiKey}`,
+                        },
+                        body: JSON.stringify({
+                            model: 'gpt-4',
+                            messages: [
+                                { role: 'system', content: systemPrompt },
+                                {
+                                    role: 'user',
+                                    content: `Please conduct a security review of this threat model sequence diagram:\n\n${diagramText}`,
+                                },
+                            ],
+                            temperature: 0.3,
+                        }),
+                    });
+
+                    if (!response.ok) {
+                        let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+                        try {
+                            const errorData = await response.json();
+                            if (errorData.error?.message) {
+                                errorMessage = errorData.error.message;
+                            }
+                        } catch (parseError) {
+                            // If we can't parse error response, use the status text
+                        }
+                        throw new Error(errorMessage);
+                    }
+
+                    const data = await response.json();
+
+                    if (!data.choices || !data.choices[0] || !data.choices[0].message) {
+                        throw new Error('Invalid response format from OpenAI API');
+                    }
+
+                    const content = data.choices[0].message.content;
+
+                    // Parse JSON response
+                    const jsonMatch = content.match(/\{[\s\S]*\}/);
+                    if (!jsonMatch) {
+                        throw new Error(
+                            'AI response does not contain valid JSON. Response: ' +
+                                content.substring(0, 200) +
+                                '...'
+                        );
+                    }
+
+                    try {
+                        return JSON.parse(jsonMatch[0]);
+                    } catch (parseError) {
+                        throw new Error('Failed to parse AI response JSON: ' + parseError.message);
+                    }
+                } catch (fetchError) {
+                    if (fetchError.name === 'TypeError' && fetchError.message.includes('fetch')) {
+                        throw new Error('Network error: Please check your internet connection');
+                    }
+                    throw fetchError; // Re-throw other errors as-is
+                }
+            }
+
+            // Global variable to store overall AI review data for rendering
+            let currentAIReview = null;
+
+            function applyAIReviewToEditor(reviewData) {
+                // Store the overall review data globally for the renderer to access
+                currentAIReview = reviewData.comment;
+
+                const textarea = document.getElementById('diagram-input');
+                const lines = textarea.value.split('\n');
+                let messageCount = 0;
+                let updatedLines = [];
+
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    updatedLines.push(line);
+
+                    // Check if this line is a message (contains -> and ")
+                    if (line.includes(' -> ') && line.includes('"')) {
+                        messageCount++;
+                        const messageReview = reviewData.messageComments?.[messageCount];
+
+                        if (messageReview) {
+                            // Check if this message has annotation block
+                            if (line.endsWith('{')) {
+                                // Find the closing brace and add review fields before it
+                                let j = i + 1;
+                                while (j < lines.length && lines[j] !== '}') {
+                                    updatedLines.push(lines[j]);
+                                    j++;
+                                }
+                                // Add review annotations
+                                updatedLines.push(`  reviewResult: ${messageReview.reviewResult};`);
+                                updatedLines.push(`  reviewNotes: "${messageReview.reviewNotes}"`);
+                                updatedLines.push('}');
+                                i = j; // Skip to after the closing brace
+                            } else {
+                                // Add annotation block with review
+                                updatedLines[updatedLines.length - 1] = line.replace(';', ' {');
+                                updatedLines.push(`  reviewResult: ${messageReview.reviewResult};`);
+                                updatedLines.push(`  reviewNotes: "${messageReview.reviewNotes}"`);
+                                updatedLines.push('}');
+                            }
+                        }
+                    }
+                }
+
+                // Update the textarea with the reviewed content
+                textarea.value = updatedLines.join('\n');
+
+                // Trigger auto-rendering to show the updated diagram
+                renderDiagram();
+
+                // Display overall review in HTML section (not SVG)
+                displayAIReviewSection(currentAIReview);
+            }
+
+            function displayAIReviewSection(reviewComment) {
+                const reviewSection = document.getElementById('ai-review-section');
+                const reviewTitle = document.getElementById('ai-review-title');
+                const reviewNotes = document.getElementById('ai-review-notes');
+
+                if (reviewComment) {
+                    // Determine styling based on review result
+                    let bgColor, textColor, icon;
+                    switch (reviewComment.reviewResult) {
+                        case 'passed':
+                            bgColor = '#E8F5E8';
+                            textColor = '#2E7D32';
+                            icon = '✅';
+                            break;
+                        case 'failed':
+                            bgColor = '#FFEBEE';
+                            textColor = '#C62828';
+                            icon = '❌';
+                            break;
+                        case 'needsInfo':
+                            bgColor = '#FFF3E0';
+                            textColor = '#EF6C00';
+                            icon = '⚠️';
+                            break;
+                        default:
+                            bgColor = '#F5F5F5';
+                            textColor = '#424242';
+                            icon = 'ℹ️';
+                    }
+
+                    // Apply styles and content
+                    reviewSection.style.backgroundColor = bgColor;
+                    reviewSection.style.border = `2px solid ${textColor}`;
+                    reviewSection.style.color = textColor;
+                    reviewSection.style.display = 'block';
+
+                    reviewTitle.textContent = `${icon} AI Security Review: ${reviewComment.reviewResult.toUpperCase()}`;
+                    reviewNotes.textContent = reviewComment.reviewNotes;
+                } else {
+                    reviewSection.style.display = 'none';
+                }
+            }
+
+            // Initialize event listeners when page loads
+            document.addEventListener('DOMContentLoaded', function () {
+                const diagramInput = document.getElementById('diagram-input');
+
+                // Hide AI review section when diagram is edited
+                diagramInput.addEventListener('input', function () {
+                    hideAIReviewSection();
+                });
+            });
+
+            function hideAIReviewSection() {
+                const reviewSection = document.getElementById('ai-review-section');
+                reviewSection.style.display = 'none';
+                currentAIReview = null; // Clear the stored review data
+            }
+
+            // Example templates
+            const examples = {
+                login: `tmsd
+
+title "Login Flow – Threat Model (MVP)"
+
+zone Internet label "Internet" color #FFE5E5 trust "untrusted"
+zone CorpNet  label "Corporate Network" color #E5FFE5 trust "internal"
+
+participant User as "Browser" @Internet
+participant App as "WebApp" @CorpNet
+participant Auth as "AuthService" @CorpNet
+
+User -> App "POST /login" {
+  auth: none;
+  args: (username: string, password: string, deviceId: string);
+  tls: 1.3;
+  assets: credentials;
+  risk: High;
+  mitigations: rateLimit, inputValidation, lockoutPolicy;
+  stride: S,T,R,I;
+  tests: "Brute force attempt triggers lockout"
+}
+
+App -> Auth "Validate credentials" {
+  auth: serviceIdentity;
+  tls: internal;
+  assets: credentials;
+  risk: Med;
+  mitigations: atRestEncryption, leastPrivilege;
+  stride: T,I;
+}
+
+Auth -> App "Authentication Result" {
+  args: (jwtToken: string, userId: number, roles: array);
+  assets: token;
+  risk: Med;
+  mitigations: signedJWT, expiration, audienceCheck;
+  stride: S,T;
+}
+
+App -> User "200 OK" {
+  args: (accessToken: string, refreshToken: string, expiresIn: number);
+  assets: token;
+  risk: Med;
+  mitigations: secureCookie, httpOnly, sameSite;
+  stride: I;
+}`,
+
+                payment: `tmsd
+
+title "E-Commerce Payment Flow"
+
+zone Client label "Client Zone" color #e1f5fe trust "untrusted"
+zone Server label "Server Zone" color #f3e5f5 trust "internal"
+zone Gateway label "Payment Gateway" color #fff3e0 trust "trusted"
+
+participant Customer as "Customer" @Client
+participant WebApp as "Web App" @Client
+participant API as "API Server" @Server
+participant Stripe as "Stripe" @Gateway
+
+Customer -> WebApp "Submit Payment Form" {
+  auth: session;
+  args: (cardNumber: string, amount: number, merchantId: string, cvv: string);
+  tls: 1.3;
+  assets: paymentData;
+  risk: High;
+  stride: S,T,R;
+}
+
+WebApp -> API "Process Payment" {
+  auth: bearer;
+  args: (cardToken: string, amount: number, currency: string);
+  assets: paymentData;
+  risk: High;
+  stride: S,T,I;
+}
+
+API -> Stripe "Charge Card" {
+  auth: apiKey;
+  args: (cardToken: string, amount: cents, description: string);
+  tls: 1.3;
+  assets: cardData;
+  risk: High;
+  stride: S,T,R,I,D;
+}
+
+Stripe -> API "Payment Confirmed" {
+  assets: confirmation;
+  risk: Med;
+  stride: I;
+}`,
+
+                api: `tmsd
+
+title "API Call with Auth"
+
+zone Public label "Public Internet" color #ffebee trust "untrusted"
+zone Private label "Private Network" color #e8f5e8 trust "internal"
+
+participant Client as "API Client" @Public
+participant Gateway as "API Gateway" @Private
+participant Service as "Backend Service" @Private
+
+Client -> Gateway "GET /api/data" {
+  auth: oauth2;
+  tls: 1.3;
+  assets: userData;
+  risk: Med;
+  mitigations: rateLimiting, authentication;
+  stride: S,T,I;
+}
+
+Gateway -> Service "Validate & Forward" {
+  auth: internal;
+  assets: userData;
+  risk: Low;
+  stride: T;
+}`,
+
+                cloud: `tmsd
+
+title "Cloud Data Access"
+
+zone External label "External Network" color #FFE5E5 trust "untrusted"
+zone DMZ label "DMZ" color #FFF3E0 trust "medium"
+zone Internal label "Internal Network" color #E8F5E8 trust "internal"
+
+participant User as "Mobile App" @External
+participant LB as "Load Balancer" @DMZ
+participant API as "API Gateway" @DMZ
+participant Service as "Data Service" @Internal
+participant DB as "Database" @Internal
+
+User -> LB "GET /api/userdata" {
+  auth: oauth2;
+  tls: 1.3;
+  assets: userData;
+  risk: High;
+  mitigations: rateLimiting, ipWhitelist;
+  stride: S,T,I;
+}
+
+LB -> API "Forward request" {
+  auth: certificate;
+  risk: Med;
+  stride: T,I;
+}
+
+API -> Service "Query user data" {
+  auth: serviceAccount;
+  assets: userData;
+  risk: Med;
+  mitigations: inputValidation, sqlInjectionPrevention;
+  stride: T,I;
+}
+
+Service -> DB "SELECT * FROM users" {
+  auth: connectionString;
+  assets: userData;
+  risk: High;
+  mitigations: encryption, accessControl;
+  stride: S,T,R,I,D;
+}`,
+
+                banking: `tmsd
+
+title "Banking Wire Transfer"
+
+zone Customer label "Customer Device" color #FFE5E5 trust "untrusted"
+zone Bank label "Bank Network" color #E8F5E8 trust "internal"
+zone Swift label "SWIFT Network" color #E3F2FD trust "trusted"
+
+participant App as "Banking App" @Customer
+participant Gateway as "Bank Gateway" @Bank
+participant Core as "Core Banking" @Bank
+participant Swift as "SWIFT Interface" @Swift
+
+App -> Gateway "Initiate Transfer $10,000" {
+  auth: 2FA;
+  args: (fromAccount: string, toAccount: string, amount: number, reference: string);
+  tls: 1.3;
+  assets: transferData;
+  risk: High;
+  mitigations: fraudDetection, transactionLimits;
+  stride: S,T,R,I;
+  tests: "Transfer limit exceeded triggers block";
+  reviewResult: passed;
+  reviewNotes: "2FA implementation verified, fraud detection tested"
+}
+
+Gateway -> Core "Validate & Process" {
+  auth: internalCert;
+  args: (transferId: uuid, amount: number, beneficiaryCode: string);
+  assets: transferData;
+  risk: High;
+  mitigations: dualpersonApproval, auditLog;
+  stride: T,I,D;
+  reviewResult: needsInfo;
+  reviewNotes: "Need to verify dual-person approval process implementation"
+}
+
+Core -> Swift "Send MT103 Message" {
+  auth: swiftCertificate;
+  args: (messageId: string, amount: number, senderBIC: string, receiverBIC: string);
+  tls: swiftSecure;
+  assets: swiftMessage;
+  risk: High;
+  mitigations: messageAuthentication, nonRepudiation;
+  stride: S,T,R,I,D;
+  reviewResult: failed;
+  reviewNotes: "Message authentication needs stronger cryptographic signatures"
+}`,
+
+                iot: `tmsd
+
+title "IoT Device Management"
+
+zone Home label "Home Network" color #FFE5E5 trust "untrusted"
+zone Cloud label "IoT Cloud" color #E3F2FD trust "medium"
+zone Vendor label "Device Vendor" color #E8F5E8 trust "internal"
+
+participant Device as "Smart Thermostat" @Home
+participant Hub as "IoT Hub" @Cloud
+participant Service as "Device Service" @Cloud
+participant Update as "Update Server" @Vendor
+
+Device -> Hub "Send temperature data" {
+  auth: deviceKey;
+  args: (deviceId: string, temperature: float, humidity: float, timestamp: long, batteryLevel: int, signalStrength: int);
+  tls: 1.2;
+  assets: sensorData;
+  risk: Med;
+  mitigations: dataEncryption, deviceAuthentication;
+  stride: S,T,I;
+}
+
+Hub -> Service "Process & Store" {
+  auth: serviceToken;
+  assets: sensorData;
+  risk: Med;
+  stride: T,I;
+}
+
+Update -> Device "Firmware update v2.1" {
+  auth: signedUpdate;
+  tls: 1.2;
+  assets: firmwareImage;
+  risk: High;
+  mitigations: codeSignature, rollbackCapability;
+  stride: T,I,D;
+  tests: "Invalid signature blocks update"
+}`,
+
+                blank: `tmsd
+
+title "Your Threat Model"
+
+zone YourZone1 label "Zone 1" color #FFE5E5 trust "untrusted"
+zone YourZone2 label "Zone 2" color #E5FFE5 trust "internal"
+
+participant Actor1 as "Actor 1" @YourZone1
+participant Actor2 as "Actor 2" @YourZone2
+
+Actor1 -> Actor2 "Your Message" {
+  auth: yourAuth;
+  risk: yourRisk;
+}`,
+            };
+
+            function loadExample(type) {
+                document.getElementById('diagram-input').value = examples[type];
+                // Hide AI review since we're loading a new diagram
+                hideAIReviewSection();
+                // Auto-render after loading example
+                setTimeout(() => renderDiagram(), 100);
+            }
+
+            // Auto-render functionality
+            let renderTimeout;
+            function scheduleRender() {
+                clearTimeout(renderTimeout);
+                renderTimeout = setTimeout(() => {
+                    try {
+                        renderDiagram();
+                    } catch (error) {
+                        // Silent fail for incomplete input during typing
+                    }
+                }, 1000); // Wait 1 second after user stops typing
+            }
+
+            // Auto-render on page load and input changes
+            window.onload = function () {
+                renderDiagram();
+
+                // Add auto-render on input changes
+                const textarea = document.getElementById('diagram-input');
+                textarea.addEventListener('input', scheduleRender);
+                textarea.addEventListener('paste', scheduleRender);
+            };
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', function (e) {
+                if (e.ctrlKey || e.metaKey) {
+                    switch (e.key) {
+                        case 'Enter':
+                            e.preventDefault();
+                            renderDiagram();
+                            break;
+                        case 'f':
+                            e.preventDefault();
+                            toggleFocusMode();
+                            break;
+                    }
+                }
+            });
+        </script>
+    </body>
+</html>

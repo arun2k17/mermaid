@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Threat Model Sequence Diagram Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+    <h1>Threat Model Sequence Diagram Test</h1>
+    
+    <div class="mermaid">
+threatModelSequenceDiagram
+    title "E-Commerce Payment Flow"
+    
+    zone frontend
+    label "Client Zone"  
+    color #e1f5fe
+    trust "Low"
+    
+    zone backend
+    label "Server Zone"
+    trust "Medium"
+    
+    zone payment
+    label "Payment Gateway"
+    color #fff3e0
+    trust "High"
+    
+    participant user as "Customer" @frontend
+    participant web as "Web App" @frontend  
+    participant api as "API Server" @backend
+    participant stripe as "Stripe" @payment
+    
+    user -> web "Submit Payment Form" {
+        auth: "session_token";
+        args: (amount: currency, cardToken: string)
+    }
+    
+    web -> api "Process Payment" {
+        auth: "bearer_jwt";
+        args: (userId: int, amount: currency);
+        tls: "1.3";
+        assets: card_data, pii;
+        risk: High;
+        stride: S,T,I,D
+    }
+    
+    api -> stripe "Charge Card" {
+        auth: "api_key";
+        args: (token: string, amount: int)
+    }
+    
+    stripe -> api "Payment Confirmed"
+    api -> web "Success Response" 
+    web -> user "Order Confirmation"
+    
+    note over user,web "SSL/TLS encryption required"
+    note over api,stripe "PCI DSS compliance mandatory"
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default'
+        });
+    </script>
+</body>
+</html>

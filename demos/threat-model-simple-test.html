@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Threat Model Sequence Diagram - Simple Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f9f9f9;
+        }
+        .demo-section {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        #diagram-container {
+            border: 2px solid #e1f5fe;
+            border-radius: 8px;
+            padding: 20px;
+            background: #fafafa;
+            margin: 20px 0;
+        }
+        .syntax-example {
+            background: #f0f0f0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            white-space: pre-line;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🛡️ Threat Model Sequence Diagram - Manual Test</h1>
+    
+    <div class="demo-section">
+        <h2>Implementation Status</h2>
+        <p><strong>✅ Complete Implementation Ready:</strong></p>
+        <ul>
+            <li>Grammar definition (Langium)</li>
+            <li>Database layer with zone constraints</li>
+            <li>SVG renderer with trust boundaries</li>
+            <li>Parser and detector integration</li>
+        </ul>
+        <p><strong>⚠️ Build System Issue:</strong> CDN version doesn't include custom diagram types</p>
+    </div>
+
+    <div class="demo-section">
+        <h2>Expected Syntax</h2>
+        <div class="syntax-example">tmsd
+
+title "Login Flow – Threat Model (MVP)"
+
+zone Internet label "Internet" color #FFE5E5 trust "untrusted"
+zone CorpNet  label "Corporate Network" color #E5FFE5 trust "internal"
+
+participant User as "Browser" @Internet
+participant App as "WebApp" @CorpNet
+participant Auth as "AuthService" @CorpNet
+
+User -> App "POST /login {username, password}" {
+  auth: none;
+  tls: 1.3;
+  assets: credentials;
+  risk: High;
+  mitigations: rateLimit, inputValidation, lockoutPolicy;
+  stride: S,T,R,I;
+  tests: "Brute force attempt triggers lockout"
+}
+
+App -> Auth "Validate credentials" {
+  auth: serviceIdentity;
+  tls: internal;
+  assets: credentials;
+  risk: Med;
+  mitigations: atRestEncryption, leastPrivilege;
+  stride: T,I;
+}
+
+Auth -> App "Result {token}" {
+  assets: token;
+  risk: Med;
+  mitigations: signedJWT, expiration, audienceCheck;
+  stride: S,T;
+}
+
+App -> User "200 OK {token}" {
+  assets: token;
+  risk: Med;
+  mitigations: secureCookie, httpOnly, sameSite;
+  stride: I;
+}</div>
+    </div>
+
+    <div class="demo-section">
+        <h2>Manual Parser Test</h2>
+        <button onclick="testParser()">Test Parsing Logic</button>
+        <div id="parse-results"></div>
+    </div>
+
+    <div class="demo-section">  
+        <h2>Manual Renderer Test</h2>
+        <button onclick="testRenderer()">Test SVG Rendering</button>
+        <div id="diagram-container"></div>
+    </div>
+
+    <script>
+        // Threat Model Database Implementation
+        class ThreatModelDB {
+            constructor() {
+                this.reset();
+            }
+            
+            reset() {
+                this.data = {
+                    title: '',
+                    zones: new Map(),
+                    participants: new Map(),
+                    messages: [],
+                    notes: []
+                };
+            }
+            
+            setTitle(title) {
+                this.data.title = title;
+            }
+            
+            addZone(name, label, color, trust) {
+                this.data.zones.set(name, {
+                    name, 
+                    label: label || name, 
+                    color: color || '#f0f0f0', 
+                    trust: trust || 'Medium',
+                    participantKeys: []
+                });
+            }
+            
+            addParticipant(name, label, zoneName) {
+                const zone = this.data.zones.get(zoneName);
+                if (!zone) {
+                    throw new Error(`Zone '${zoneName}' not found. All participants must be assigned to a zone.`);
+                }
+                
+                this.data.participants.set(name, {
+                    name,
+                    label: label || name,
+                    zone: zone,
+                    description: label || name
+                });
+                
+                zone.participantKeys.push(name);
+            }
+            
+            addMessage(from, to, summary, annotations) {
+                this.data.messages.push({
+                    from, to, summary, annotations: annotations || {},
+                    id: this.data.messages.length.toString()
+                });
+            }
+            
+            addNote(targets, text) {
+                this.data.notes.push({ targets, text });
+            }
+            
+            // Getters
+            getTitle() { return this.data.title; }
+            getZones() { return this.data.zones; }
+            getParticipants() { return this.data.participants; }
+            getMessages() { return this.data.messages; }
+            getNotes() { return this.data.notes; }
+        }
+
+        // Enhanced Parser Implementation
+        function parseThreatModelText(text) {
+            const db = new ThreatModelDB();
+            const lines = text.split('\n').map(line => line.trim()).filter(line => line);
+            
+            let inMessageBlock = false;
+            let currentMessage = null;
+            
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                
+                if (line === 'tmsd' || line.startsWith('threatModelSequenceDiagram')) continue;
+                
+                if (line.startsWith('title ')) {
+                    db.setTitle(line.substring(6).replace(/"/g, ''));
+                }
+                else if (line.startsWith('zone ')) {
+                    // Parse zone line and immediately add to database
+                    // Handle: "zone Internet label "Internet" color #FFE5E5 trust "untrusted""
+                    // And: "zone CorpNet  label "Corporate Network" color #E5FFE5 trust "internal""
+                    const zoneMatch = line.match(/zone\s+(\w+)(?:\s+label\s+"([^"]+)")?(?:\s+color\s+(\S+))?(?:\s+trust\s+"([^"]+)")?/);
+                    if (zoneMatch) {
+                        const zoneName = zoneMatch[1];
+                        const zoneLabel = zoneMatch[2] || zoneName;
+                        const zoneColor = zoneMatch[3];
+                        const zoneTrust = zoneMatch[4] || 'Medium';
+                        db.addZone(zoneName, zoneLabel, zoneColor, zoneTrust);
+                    } else {
+                        // Fallback: try to parse just zone name
+                        const simpleZoneMatch = line.match(/zone\s+(\w+)/);
+                        if (simpleZoneMatch) {
+                            const zoneName = simpleZoneMatch[1];
+                            db.addZone(zoneName, zoneName, '#e0e0e0', 'Medium');
+                        }
+                    }
+                }
+                else if (line.startsWith('participant ')) {
+                    const match = line.match(/participant\s+(\w+)\s+as\s+"([^"]+)"\s+@(\w+)/);
+                    if (match) {
+                        db.addParticipant(match[1], match[2], match[3]);
+                    }
+                }
+                else if (line.includes(' -> ') && line.includes('"')) {
+                    // Parse message with annotations: User -> App "POST /login {username, password}" {
+                    const messageMatch = line.match(/(\w+)\s+->\s+(\w+)\s+"([^"]+)"\s*{?/);
+                    if (messageMatch) {
+                        const from = messageMatch[1];
+                        const to = messageMatch[2];
+                        const message = messageMatch[3];
+                        
+                        // Check if this starts an annotation block
+                        if (line.endsWith('{')) {
+                            inMessageBlock = true;
+                            currentMessage = { from, to, message, annotations: {} };
+                        } else {
+                            db.addMessage(from, to, message);
+                        }
+                    }
+                }
+                else if (inMessageBlock && line === '}') {
+                    // End of message annotation block
+                    if (currentMessage) {
+                        db.addMessage(currentMessage.from, currentMessage.to, currentMessage.message, currentMessage.annotations);
+                        currentMessage = null;
+                    }
+                    inMessageBlock = false;
+                }
+                else if (inMessageBlock && currentMessage) {
+                    // Parse annotation lines: "auth: none;"
+                    const annotationMatch = line.match(/(\w+):\s*([^;]+);?/);
+                    if (annotationMatch) {
+                        const key = annotationMatch[1];
+                        const value = annotationMatch[2].trim();
+                        currentMessage.annotations[key] = value;
+                    }
+                }
+                else if (line.startsWith('note over ')) {
+                    const match = line.match(/note over\s+([^"]+)\s+"([^"]+)"/);
+                    if (match) {
+                        const targets = match[1].split(',').map(t => t.trim());
+                        db.addNote(targets, match[2]);
+                    }
+                }
+            }
+            
+            // No need to add final zone - zones are added immediately when parsed
+            
+            return db;
+        }
+
+        // SVG Renderer Implementation
+        function renderThreatModelDiagram(db) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('width', '900');
+            svg.setAttribute('height', '800');  // Increased height
+            svg.setAttribute('viewBox', '0 0 900 800');
+            
+            // Configuration
+            const config = {
+                margin: 20,
+                zoneHeaderHeight: 100,
+                participantWidth: 140,
+                participantHeight: 50,
+                messageSpacing: 60,  // Increased for annotations
+                noteHeight: 60
+            };
+            
+            // Calculate total diagram height based on messages
+            const messageCount = db.getMessages().length;
+            const totalMessageHeight = messageCount * config.messageSpacing + 100;
+            const totalDiagramHeight = config.zoneHeaderHeight + totalMessageHeight;
+            
+            let y = config.margin;
+            
+            // Title
+            if (db.getTitle()) {
+                const title = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                title.setAttribute('x', 450);
+                title.setAttribute('y', y + 25);
+                title.setAttribute('text-anchor', 'middle');
+                title.setAttribute('font-size', '20');
+                title.setAttribute('font-weight', 'bold');
+                title.textContent = db.getTitle();
+                svg.appendChild(title);
+                y += 50;
+            }
+            
+            // Zone and Participant Layout
+            const zones = Array.from(db.getZones().values());
+            const participantPositions = new Map();
+            const zoneRects = [];  // Store zone rectangles to extend later
+            let currentX = config.margin;
+            
+            zones.forEach(zone => {
+                const zoneWidth = Math.max(300, zone.participantKeys.length * (config.participantWidth + 20));
+                
+                // Zone Background - will be extended later to full height
+                const zoneRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                zoneRect.setAttribute('x', currentX);
+                zoneRect.setAttribute('y', y);
+                zoneRect.setAttribute('width', zoneWidth);
+                zoneRect.setAttribute('height', totalDiagramHeight);  // Full height from start
+                zoneRect.setAttribute('fill', zone.color);
+                zoneRect.setAttribute('stroke', getTrustColor(zone.trust));
+                zoneRect.setAttribute('stroke-width', '3');
+                zoneRect.setAttribute('rx', '8');
+                zoneRect.setAttribute('opacity', '0.3');  // Make transparent so content shows
+                svg.appendChild(zoneRect);
+                
+                // Store for potential later use
+                zoneRects.push({ rect: zoneRect, zone: zone, x: currentX, width: zoneWidth });
+                
+                // Zone Header
+                const zoneLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                zoneLabel.setAttribute('x', currentX + 15);
+                zoneLabel.setAttribute('y', y + 25);
+                zoneLabel.setAttribute('font-size', '14');
+                zoneLabel.setAttribute('font-weight', 'bold');
+                zoneLabel.textContent = zone.label;
+                svg.appendChild(zoneLabel);
+                
+                // Trust Level
+                const trustLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                trustLabel.setAttribute('x', currentX + 15);
+                trustLabel.setAttribute('y', y + 45);
+                trustLabel.setAttribute('font-size', '12');
+                trustLabel.setAttribute('fill', getTrustColor(zone.trust));
+                trustLabel.setAttribute('font-weight', 'bold');
+                trustLabel.textContent = `Trust: ${zone.trust}`;
+                svg.appendChild(trustLabel);
+                
+                // Participants
+                let participantX = currentX + 20;
+                zone.participantKeys.forEach(participantKey => {
+                    const participant = db.getParticipants().get(participantKey);
+                    const participantCenterX = participantX + config.participantWidth / 2;
+                    
+                    // Store position for message rendering
+                    participantPositions.set(participantKey, {
+                        x: participantCenterX,
+                        y: y + 65
+                    });
+                    
+                    // Participant Box
+                    const participantRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                    participantRect.setAttribute('x', participantX);
+                    participantRect.setAttribute('y', y + 55);
+                    participantRect.setAttribute('width', config.participantWidth);
+                    participantRect.setAttribute('height', config.participantHeight);
+                    participantRect.setAttribute('fill', 'white');
+                    participantRect.setAttribute('stroke', '#333');
+                    participantRect.setAttribute('stroke-width', '2');
+                    participantRect.setAttribute('rx', '5');
+                    svg.appendChild(participantRect);
+                    
+                    // Participant Label
+                    const participantLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    participantLabel.setAttribute('x', participantCenterX);
+                    participantLabel.setAttribute('y', y + 85);
+                    participantLabel.setAttribute('text-anchor', 'middle');
+                    participantLabel.setAttribute('font-size', '12');
+                    participantLabel.setAttribute('font-weight', 'bold');
+                    participantLabel.textContent = participant.label;
+                    svg.appendChild(participantLabel);
+                    
+                    // Add Lifeline (vertical dashed line from participant down through messages)
+                    const lifeline = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    lifeline.setAttribute('x1', participantCenterX);
+                    lifeline.setAttribute('y1', y + 55 + config.participantHeight);  // Start below participant box
+                    lifeline.setAttribute('x2', participantCenterX);
+                    lifeline.setAttribute('y2', y + totalDiagramHeight - 20);  // End near bottom
+                    lifeline.setAttribute('stroke', '#999');
+                    lifeline.setAttribute('stroke-width', '2');
+                    lifeline.setAttribute('stroke-dasharray', '5,5');  // Dashed line
+                    svg.appendChild(lifeline);
+                    
+                    participantX += config.participantWidth + 20;
+                });
+                
+                currentX += zoneWidth + 30;
+            });
+            
+            // Messages
+            let messageY = y + config.zoneHeaderHeight + 40;
+            db.getMessages().forEach(message => {
+                const fromPos = participantPositions.get(message.from);
+                const toPos = participantPositions.get(message.to);
+                
+                if (fromPos && toPos) {
+                    // Message Arrow
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('x1', fromPos.x);
+                    line.setAttribute('y1', messageY);
+                    line.setAttribute('x2', toPos.x);
+                    line.setAttribute('y2', messageY);
+                    line.setAttribute('stroke', '#333');
+                    line.setAttribute('stroke-width', '2');
+                    line.setAttribute('marker-end', 'url(#arrowhead)');
+                    svg.appendChild(line);
+                    
+                    // Message Text
+                    const messageText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    messageText.setAttribute('x', (fromPos.x + toPos.x) / 2);
+                    messageText.setAttribute('y', messageY - 8);
+                    messageText.setAttribute('text-anchor', 'middle');
+                    messageText.setAttribute('font-size', '11');
+                    messageText.setAttribute('fill', '#555');
+                    messageText.textContent = message.summary;
+                    svg.appendChild(messageText);
+                    
+                    // Annotations (if present)
+                    if (message.annotations && Object.keys(message.annotations).length > 0) {
+                        let annotationY = messageY + 15;
+                        const importantAnnotations = ['risk', 'auth', 'stride'];
+                        
+                        importantAnnotations.forEach(key => {
+                            if (message.annotations[key]) {
+                                const annotationText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                                annotationText.setAttribute('x', (fromPos.x + toPos.x) / 2);
+                                annotationText.setAttribute('y', annotationY);
+                                annotationText.setAttribute('text-anchor', 'middle');
+                                annotationText.setAttribute('font-size', '9');
+                                annotationText.setAttribute('fill', '#777');
+                                annotationText.setAttribute('font-style', 'italic');
+                                annotationText.textContent = `${key}: ${message.annotations[key]}`;
+                                svg.appendChild(annotationText);
+                                annotationY += 12;
+                            }
+                        });
+                    }
+                }
+                
+                messageY += config.messageSpacing;
+            });
+            
+            // Notes
+            db.getNotes().forEach(note => {
+                if (note.targets.length >= 2) {
+                    const pos1 = participantPositions.get(note.targets[0]);
+                    const pos2 = participantPositions.get(note.targets[1]);
+                    
+                    if (pos1 && pos2) {
+                        const noteX = Math.min(pos1.x, pos2.x) - 10;
+                        const noteWidth = Math.abs(pos2.x - pos1.x) + 20;
+                        
+                        // Note Background
+                        const noteRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                        noteRect.setAttribute('x', noteX);
+                        noteRect.setAttribute('y', messageY);
+                        noteRect.setAttribute('width', noteWidth);
+                        noteRect.setAttribute('height', config.noteHeight);
+                        noteRect.setAttribute('fill', '#fffacd');
+                        noteRect.setAttribute('stroke', '#ddd');
+                        noteRect.setAttribute('stroke-width', '1');
+                        noteRect.setAttribute('rx', '5');
+                        svg.appendChild(noteRect);
+                        
+                        // Note Text
+                        const noteText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                        noteText.setAttribute('x', noteX + noteWidth / 2);
+                        noteText.setAttribute('y', messageY + 35);
+                        noteText.setAttribute('text-anchor', 'middle');
+                        noteText.setAttribute('font-size', '11');
+                        noteText.setAttribute('font-style', 'italic');
+                        noteText.textContent = note.text;
+                        svg.appendChild(noteText);
+                        
+                        messageY += config.noteHeight + 20;
+                    }
+                }
+            });
+            
+            // Arrow marker definition
+            const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+            const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+            marker.setAttribute('id', 'arrowhead');
+            marker.setAttribute('markerWidth', '10');
+            marker.setAttribute('markerHeight', '7');
+            marker.setAttribute('refX', '9');
+            marker.setAttribute('refY', '3.5');
+            marker.setAttribute('orient', 'auto');
+            
+            const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+            polygon.setAttribute('points', '0 0, 10 3.5, 0 7');
+            polygon.setAttribute('fill', '#333');
+            
+            marker.appendChild(polygon);
+            defs.appendChild(marker);
+            svg.appendChild(defs);
+            
+            return svg;
+        }
+        
+        function getTrustColor(trust) {
+            switch(trust?.toLowerCase()) {
+                case 'trusted':
+                case 'internal': return '#27ae60';
+                case 'medium': return '#f39c12';  
+                case 'untrusted':
+                case 'low': return '#e74c3c';
+                default: return '#95a5a6';
+            }
+        }
+
+        // Test Functions
+
+        function testParser() {
+            const testInput = `tmsd
+
+title "Login Flow – Threat Model (MVP)"
+
+zone Internet label "Internet" color #FFE5E5 trust "untrusted"
+zone CorpNet  label "Corporate Network" color #E5FFE5 trust "internal"
+
+participant User as "Browser" @Internet
+participant App as "WebApp" @CorpNet
+participant Auth as "AuthService" @CorpNet
+
+User -> App "POST /login {username, password}" {
+  auth: none;
+  tls: 1.3;
+  assets: credentials;
+  risk: High;
+  mitigations: rateLimit, inputValidation, lockoutPolicy;
+  stride: S,T,R,I;
+  tests: "Brute force attempt triggers lockout"
+}
+
+App -> Auth "Validate credentials" {
+  auth: serviceIdentity;
+  tls: internal;
+  assets: credentials;
+  risk: Med;
+  mitigations: atRestEncryption, leastPrivilege;
+  stride: T,I;
+}
+
+Auth -> App "Result {token}" {
+  assets: token;
+  risk: Med;
+  mitigations: signedJWT, expiration, audienceCheck;
+  stride: S,T;
+}
+
+App -> User "200 OK {token}" {
+  assets: token;
+  risk: Med;
+  mitigations: secureCookie, httpOnly, sameSite;
+  stride: I;
+}`;
+
+            try {
+                const db = parseThreatModelText(testInput);
+                const zoneKeys = Array.from(db.getZones().keys());
+                const participantKeys = Array.from(db.getParticipants().keys());
+                
+                const results = document.getElementById('parse-results');
+                results.innerHTML = `
+                    <h4>✅ Parsing Successful!</h4>
+                    <p><strong>Title:</strong> ${db.getTitle()}</p>
+                    <p><strong>Zones Found:</strong> ${db.getZones().size} (${zoneKeys.join(', ')})</p>
+                    <p><strong>Participants Found:</strong> ${db.getParticipants().size} (${participantKeys.join(', ')})</p>
+                    <p><strong>Messages:</strong> ${db.getMessages().length}</p>
+                    <p><strong>Notes:</strong> ${db.getNotes().length}</p>
+                    <div><strong>Zone Details:</strong></div>
+                    <ul>
+                        ${Array.from(db.getZones().entries()).map(([name, zone]) => `
+                            <li><strong>${name}</strong>: ${zone.label} (Trust: ${zone.trust}, Color: ${zone.color})</li>
+                        `).join('')}
+                    </ul>
+                    <div><strong>Expected vs Found:</strong></div>
+                    <ul>
+                        <li>Expected zones: Internet, CorpNet</li>
+                        <li>Found zones: ${zoneKeys.join(', ')}</li>
+                        <li>Missing zones: ${['Internet', 'CorpNet'].filter(z => !zoneKeys.includes(z)).join(', ') || 'None'}</li>
+                    </ul>
+                `;
+                window.testDB = db; // Store for renderer test
+            } catch (error) {
+                document.getElementById('parse-results').innerHTML = `
+                    <h4>❌ Parsing Failed!</h4>
+                    <p>${error.message}</p>
+                `;
+            }
+        }
+
+        function testRenderer() {
+            if (!window.testDB) {
+                alert('Please run parser test first!');
+                return;
+            }
+            
+            try {
+                const svg = renderThreatModelDiagram(window.testDB);
+                const container = document.getElementById('diagram-container');
+                container.innerHTML = '<h4>✅ Rendered Threat Model Sequence Diagram:</h4>';
+                container.appendChild(svg);
+            } catch (error) {
+                document.getElementById('diagram-container').innerHTML = `
+                    <h4>❌ Rendering Failed!</h4>
+                    <p>${error.message}</p>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
